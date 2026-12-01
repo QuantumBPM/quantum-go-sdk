@@ -25,6 +25,7 @@ package quantumbpm
 
 import (
 	"errors"
+	"net/http"
 
 	"github.com/google/uuid"
 	openapi_types "github.com/oapi-codegen/runtime/types"
@@ -49,6 +50,12 @@ type Config struct {
 	// auth.NewClientCredentialsTokenProvider for tokens from an OIDC provider
 	// or auth.NewStaticTokenProvider for a fixed token.
 	TokenProvider auth.TokenProvider
+
+	// HTTPClient sends the API requests, for a proxy or TLS settings of your
+	// own. Nil uses a client that keeps an idle connection for each of up to
+	// 1000 waiting worker polls. Give yours as many for a worker that polls
+	// more task types, or each poll that returns opens a new connection.
+	HTTPClient *http.Client
 }
 
 // Client is the top-level QuantumBPM SDK entry point.
@@ -72,7 +79,11 @@ func New(cfg Config) (*Client, error) {
 		return nil, errors.New("quantumbpm: TokenProvider is required")
 	}
 
-	api, err := auth.NewClient(cfg.BaseURL, cfg.TokenProvider)
+	var opts []generated.ClientOption
+	if cfg.HTTPClient != nil {
+		opts = append(opts, generated.WithHTTPClient(cfg.HTTPClient))
+	}
+	api, err := auth.NewClient(cfg.BaseURL, cfg.TokenProvider, opts...)
 	if err != nil {
 		return nil, err
 	}

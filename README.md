@@ -111,6 +111,26 @@ type TokenProvider interface {
 
 `auth.TokenProviderFunc(fn)` adapts a plain function literal.
 
+### HTTP client
+
+The client keeps an idle connection to the server for each of up to 1000 waiting worker polls, so every poll reuses its connection. For a proxy or TLS settings of your own, pass your client as `HTTPClient`. Its transport keeps as many idle connections to the server as the worker has task types:
+
+```go
+transport := http.DefaultTransport.(*http.Transport).Clone()
+transport.Proxy = http.ProxyURL(proxyURL)
+transport.MaxIdleConns = 0
+transport.MaxIdleConnsPerHost = 2000
+
+client, err := quantumbpm.New(quantumbpm.Config{
+    BaseURL:       "https://quantumbpm.example.com",
+    ProjectID:     projectID,
+    TokenProvider: provider,
+    HTTPClient:    &http.Client{Transport: transport},
+})
+```
+
+`auth.NewClient(baseURL, provider, generated.WithHTTPClient(httpClient))` does the same for the raw client.
+
 ## DMN evaluation
 
 The `client.DMN` sub-client deploys definitions and evaluates them.
